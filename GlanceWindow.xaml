@@ -1,0 +1,74 @@
+<Window x:Class="SearchWin.GlanceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Closed="Window_Closed">
+
+    <!-- Fondo atenuado sobre el área web; clic aquí cierra Glance -->
+    <Grid x:Name="BackdropGrid"
+          Background="#99000000"
+          MouseLeftButtonDown="BackdropGrid_MouseLeftButtonDown">
+
+        <Border x:Name="GlanceCardBorder"
+                CornerRadius="12"
+                Background="#141417"
+                BorderBrush="#32323A"
+                BorderThickness="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MouseLeftButtonDown="GlanceCardBorder_MouseLeftButtonDown"
+                SizeChanged="GlanceCardBorder_SizeChanged">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="34"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Barra superior compacta de 34 px -->
+                <Grid Grid.Row="0" Margin="12,0,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="DomainText"
+                               Grid.Column="0"
+                               VerticalAlignment="Center"
+                               FontFamily="Segoe UI Semibold"
+                               FontSize="12"
+                               Foreground="#E4E4E7"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Abrir en pestaña"
+                                Padding="10,4"
+                                Height="24"
+                                Margin="0,0,6,0"
+                                FontSize="11.5"
+                                Style="{StaticResource FlatIconButton}"
+                                Click="BtnOpenInTab_Click"/>
+                        <Button Content="Cerrar"
+                                Padding="8,4"
+                                Height="24"
+                                FontSize="11.5"
+                                Style="{StaticResource FlatIconButton}"
+                                Click="BtnClose_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Contenedor del WebView2 de Glance -->
+                <Border Grid.Row="1"
+                        Margin="1,0,1,1"
+                        CornerRadius="0,0,11,11"
+                        Background="#18181B">
+                    <Grid x:Name="GlanceWebViewHost"/>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
