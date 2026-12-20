@@ -28,6 +28,8 @@ public class BrowserTab : INotifyPropertyChanged
     public DateTime LastActiveUtc { get; set; } = DateTime.UtcNow;
     public bool IsPausedFromMiniPlayer { get; set; }
     public WebView2? WebView { get; set; }
+    internal Task? Initialization { get; set; }
+    internal long NavigationVersion { get; set; }
 
     public BrowserTab(string? id = null)
     {

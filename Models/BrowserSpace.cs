@@ -11,7 +11,18 @@ public class BrowserSpace : INotifyPropertyChanged
     public string Id { get; }
     public string Name { get; set; }
     public string Icon { get; set; }
-    public bool IsIsolated { get; set; }
+    private bool _isIsolated;
+    public bool IsIsolated
+    {
+        get => _isIsolated;
+        set
+        {
+            if (_isIsolated == value) return;
+            _isIsolated = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsolationLabel));
+        }
+    }
     public int SortOrder { get; set; }
     public long UpdatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 

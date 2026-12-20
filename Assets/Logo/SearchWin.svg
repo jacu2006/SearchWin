@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 44 1200 1200" width="1200" height="1200" role="img" aria-labelledby="title">
+  <title id="title">SearchWin</title>
+  <defs>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="420" y1="766" x2="780" y2="800">
+      <stop offset="0" stop-color="#2936CF"/>
+      <stop offset="1" stop-color="#13147C"/>
+    </linearGradient>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="280" y1="1195" x2="864" y2="839">
+      <stop offset="0" stop-color="#161DD9"/>
+      <stop offset="0.38" stop-color="#004BFF"/>
+      <stop offset="0.76" stop-color="#008CFF"/>
+      <stop offset="1" stop-color="#0046D9"/>
+    </linearGradient>
+    <linearGradient id="arrow" gradientUnits="userSpaceOnUse" x1="370" y1="805" x2="992" y2="132">
+      <stop offset="0" stop-color="#005BFF"/>
+      <stop offset="0.38" stop-color="#00A4FE"/>
+      <stop offset="0.73" stop-color="#00DAD9"/>
+      <stop offset="1" stop-color="#00F59E"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fold)" d="M283 661 C432 788 756 814 721 887 L814 889 L821 721 L350 615 Z"/>
+  <path fill="url(#tail)" d="M126 1188 C181 1040 307 980 465 963 C670 942 768 895 791 771 C973 810 993 966 860 1059 C735 1128 567 1135 415 1135 C291 1135 188 1152 126 1188 Z"/>
+  <path fill="url(#arrow)" d="M1146 122 Q1169 118 1161 142 L1005 478 Q997 497 988 476 L939 348 C711 397 478 432 474 523 C468 636 992 545 1024 804 C1037 915 954 1012 860 1059 C933 955 895 835 789 780 C642 701 285 780 239 588 C203 438 355 286 610 234 Z"/>
+</svg>

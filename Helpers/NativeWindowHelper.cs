@@ -10,6 +10,8 @@ public static class NativeWindowHelper
     private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
+    private const int DWMWA_CAPTION_COLOR = 35;
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     private const int DWMWCP_ROUND = 2;
     private const int DWMSBT_MAINWINDOW = 2; // Mica estándar de Windows 11
@@ -293,10 +295,18 @@ public static class NativeWindowHelper
     /// Activa el modo oscuro, esquinas redondeadas nativas y el efecto Mica en Windows 11 (22H2+).
     /// Devuelve false en Windows 10 para aplicar un fondo sólido limpio como respaldo.
     /// </summary>
-    public static bool TryEnableWindows11Mica(Window window)
+    public static bool TryEnableWindows11Mica(Window window, bool darkCaption = false)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return false;
+
+        if (darkCaption && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            int border = 0x00353539;
+            int caption = 0x00201C1C; // COLORREF (BGR) de la barra de título.
+            DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
+            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
+        }
 
         int useDark = 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));

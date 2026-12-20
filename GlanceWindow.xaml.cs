@@ -58,8 +58,16 @@ public partial class GlanceWindow : Window
         _webView.KeyDown += WebView_KeyDown;
         GlanceWebViewHost.Children.Add(_webView);
 
-        await _webView.EnsureCoreWebView2Async(_environment);
-        if (_webView.CoreWebView2 == null) return;
+        var view = _webView;
+        try { await view.EnsureCoreWebView2Async(_environment); }
+        catch (Exception ex)
+        {
+            if (_webView != view) return;
+            System.Diagnostics.Trace.TraceError("Glance: {0} (0x{1:X8})", ex.GetType().Name, ex.HResult);
+            Close();
+            return;
+        }
+        if (_webView != view || view.CoreWebView2 == null) return;
 
         _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
         _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);

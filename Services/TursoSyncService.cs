@@ -11,6 +11,9 @@ public sealed class TursoSyncService : IDisposable
 {
     private readonly HttpClient _httpClient;
     private string? _schemaEnsuredForUrl;
+    private string? _lastEndpoint;
+    private Dictionary<string, long> _sentSpaces = new();
+    private Dictionary<string, long> _sentTabs = new();
 
     private static readonly string[] SchemaStatements =
     {
@@ -45,9 +48,9 @@ public sealed class TursoSyncService : IDisposable
         "CREATE INDEX IF NOT EXISTS idx_spaces_updated ON spaces(updated_at);"
     };
 
-    public TursoSyncService()
+    public TursoSyncService(HttpMessageHandler? handler = null)
     {
-        _httpClient = new HttpClient
+        _httpClient = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(15)
         };
@@ -56,20 +59,19 @@ public sealed class TursoSyncService : IDisposable
     public static string NormalizePipelineUrl(string rawUrl)
     {
         string url = rawUrl.Trim();
-        if (string.IsNullOrEmpty(url))
-            return string.Empty;
-
         if (url.StartsWith("libsql://", StringComparison.OrdinalIgnoreCase))
-            url = "https://" + url["libsql://".Length..];
-        else if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
-                 !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            url = "https://" + url[9..];
+        else if (!url.Contains("://"))
             url = "https://" + url;
 
-        url = url.TrimEnd('/');
-        if (!url.EndsWith("/v2/pipeline", StringComparison.OrdinalIgnoreCase))
-            url += "/v2/pipeline";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host) ||
+            uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            return string.Empty;
 
-        return url;
+        string endpoint = uri.AbsoluteUri.TrimEnd('/');
+        return endpoint.EndsWith("/v2/pipeline", StringComparison.OrdinalIgnoreCase)
+            ? endpoint : endpoint + "/v2/pipeline";
     }
 
     public async Task<(bool Ok, string Message)> EnsureSchemaAsync(
@@ -77,10 +79,11 @@ public sealed class TursoSyncService : IDisposable
     {
         string pipelineUrl = NormalizePipelineUrl(databaseUrl);
         if (string.IsNullOrEmpty(pipelineUrl) || string.IsNullOrWhiteSpace(authToken))
-            return (false, "Falta URL o token de Turso.");
+            return (false, "Turso requiere una URL HTTPS válida y un token.");
 
         var statements = SchemaStatements.Select(sql => (sql, Array.Empty<object?>())).ToList();
-        var (ok, _, error) = await ExecutePipelineAsync(pipelineUrl, authToken, statements, ct);
+        var (ok, schema, error) = await ExecutePipelineAsync(pipelineUrl, authToken, statements, ct);
+        schema?.Dispose();
         if (ok)
         {
             _schemaEnsuredForUrl = pipelineUrl;
@@ -91,12 +94,13 @@ public sealed class TursoSyncService : IDisposable
     }
 
     public async Task<SyncResult> SyncAsync(
-        SyncConfig config, string authToken, LocalAppState localState, CancellationToken ct = default)
+        SyncConfig config, string authToken, LocalAppState localState, CancellationToken ct = default,
+        IReadOnlyList<RemoteDeviceTab>? displayedTabs = null)
     {
         string pipelineUrl = NormalizePipelineUrl(config.DatabaseUrl);
         if (string.IsNullOrEmpty(pipelineUrl) || string.IsNullOrWhiteSpace(authToken))
         {
-            return new SyncResult { Success = false, Message = "Configura URL y token de Turso." };
+            return new SyncResult { Success = false, Message = "Turso requiere una URL HTTPS válida y un token." };
         }
 
         if (_schemaEnsuredForUrl != pipelineUrl)
@@ -110,36 +114,49 @@ public sealed class TursoSyncService : IDisposable
 
         var statements = new List<(string Sql, object?[] Args)>();
 
+        // Las marcas se confirman solo después de validar la respuesta completa.
+        bool incremental = pipelineUrl == _lastEndpoint;
+        var spaceVersions = new Dictionary<string, long>();
+        var tabVersions = new Dictionary<string, long>();
+
         // 1. Push Spaces (Last-Write-Wins)
         foreach (var space in localState.Spaces)
         {
-            statements.Add((
-                """
-                INSERT INTO spaces (id, name, icon, sort_order, is_isolated, updated_at, deleted_at)
-                VALUES (?, ?, ?, ?, ?, ?, NULL)
-                ON CONFLICT(id) DO UPDATE SET
-                    name = excluded.name,
-                    icon = excluded.icon,
-                    sort_order = excluded.sort_order,
-                    is_isolated = excluded.is_isolated,
-                    updated_at = excluded.updated_at,
-                    deleted_at = NULL
-                WHERE excluded.updated_at >= spaces.updated_at;
-                """,
-                new object?[]
-                {
-                    space.Id,
-                    space.Name,
-                    space.Icon,
-                    space.SortOrder,
-                    space.IsIsolated ? 1 : 0,
-                    space.UpdatedAt
-                }));
+            spaceVersions[space.Id] = space.UpdatedAt;
+            if (!incremental || !_sentSpaces.TryGetValue(space.Id, out long sent) || sent != space.UpdatedAt)
+            {
+                statements.Add((
+                    """
+                    INSERT INTO spaces (id, name, icon, sort_order, is_isolated, updated_at, deleted_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL)
+                    ON CONFLICT(id) DO UPDATE SET
+                        name = excluded.name,
+                        icon = excluded.icon,
+                        sort_order = excluded.sort_order,
+                        is_isolated = excluded.is_isolated,
+                        updated_at = excluded.updated_at,
+                        deleted_at = NULL
+                    WHERE excluded.updated_at > spaces.updated_at AND spaces.deleted_at IS NULL;
+                    """,
+                    new object?[]
+                    {
+                        space.Id,
+                        space.Name,
+                        space.Icon,
+                        space.SortOrder,
+                        space.IsIsolated ? 1 : 0,
+                        space.UpdatedAt
+                    }));
+            }
 
             // 2. Push PinnedTabs y Tabs con URL válida
             foreach (var tab in space.PinnedTabs.Concat(space.Tabs))
             {
                 if (tab.IsNewTabPage || string.IsNullOrWhiteSpace(tab.Url))
+                    continue;
+
+                tabVersions[tab.Id] = tab.UpdatedAt;
+                if (incremental && _sentTabs.TryGetValue(tab.Id, out long previous) && previous == tab.UpdatedAt)
                     continue;
 
                 statements.Add((
@@ -155,7 +172,7 @@ public sealed class TursoSyncService : IDisposable
                         sort_order = excluded.sort_order,
                         updated_at = excluded.updated_at,
                         deleted_at = NULL
-                    WHERE excluded.updated_at >= tabs.updated_at;
+                    WHERE excluded.updated_at > tabs.updated_at AND tabs.deleted_at IS NULL;
                     """,
                     new object?[]
                     {
@@ -186,16 +203,37 @@ public sealed class TursoSyncService : IDisposable
                 new object?[] { delSpace.DeletedAt, delSpace.DeletedAt, delSpace.Id, delSpace.DeletedAt }));
         }
 
-        // 4. Pull Spaces y Tabs activos
+        // Comparar versiones por ID evita depender del reloj de cada dispositivo.
+        var knownTabs = new Dictionary<string, long>();
+        if (incremental && displayedTabs != null)
+            foreach (var tab in displayedTabs) knownTabs[tab.Id] = tab.UpdatedAt;
+        foreach (var pair in tabVersions) knownTabs[pair.Key] = pair.Value;
+        foreach (var deleted in localState.DeletedTabs) knownTabs.Remove(deleted.Id);
+
+        string spacesJson = JsonSerializer.Serialize(spaceVersions);
+        string tabsJson = JsonSerializer.Serialize(knownTabs);
         int pullSpacesIndex = statements.Count;
         statements.Add((
-            "SELECT id, name, icon, sort_order, is_isolated, updated_at FROM spaces WHERE deleted_at IS NULL ORDER BY sort_order ASC;",
-            Array.Empty<object?>()));
+            """
+            SELECT id, name, icon, sort_order, is_isolated, updated_at FROM spaces
+            WHERE deleted_at IS NULL AND (id, updated_at) NOT IN (SELECT key, value FROM json_each(?))
+            ORDER BY sort_order ASC;
+            """, new object?[] { spacesJson }));
 
         int pullTabsIndex = statements.Count;
         statements.Add((
-            "SELECT id, space_id, device_id, url, title, is_pinned, sort_order, updated_at FROM tabs WHERE deleted_at IS NULL ORDER BY sort_order ASC;",
-            Array.Empty<object?>()));
+            """
+            SELECT id, space_id, device_id, url, title, is_pinned, sort_order, updated_at FROM tabs
+            WHERE deleted_at IS NULL AND space_id IN (SELECT id FROM spaces WHERE deleted_at IS NULL)
+              AND (id, updated_at) NOT IN (SELECT key, value FROM json_each(?))
+            ORDER BY sort_order ASC;
+            """, new object?[] { tabsJson }));
+
+        int deletedIndex = statements.Count;
+        statements.Add(("SELECT id, deleted_at FROM spaces WHERE deleted_at IS NOT NULL AND id IN (SELECT key FROM json_each(?));",
+            new object?[] { spacesJson }));
+        statements.Add(("SELECT id, deleted_at FROM tabs WHERE deleted_at IS NOT NULL AND id IN (SELECT key FROM json_each(?));",
+            new object?[] { tabsJson }));
 
         var (ok, doc, error) = await ExecutePipelineAsync(pipelineUrl, authToken, statements, ct);
         if (!ok || doc == null)
@@ -203,23 +241,37 @@ public sealed class TursoSyncService : IDisposable
             return new SyncResult { Success = false, Message = error ?? "Error de sincronización con Turso." };
         }
 
-        using (doc)
+        using var responseDocument = doc;
+        try
         {
             var result = new SyncResult
             {
                 Success = true,
+                IsIncremental = incremental,
                 Message = "Sincronizado",
                 SyncedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
 
-            if (doc.RootElement.TryGetProperty("results", out var resultsEl) &&
-                resultsEl.ValueKind == JsonValueKind.Array)
-            {
-                ParseSpacesResult(resultsEl, pullSpacesIndex, result.RemoteSpaces);
-                ParseTabsResult(resultsEl, pullTabsIndex, config.DeviceId, result.RemotePinnedTabs, result.RemoteDeviceTabs);
-            }
+            var results = responseDocument.RootElement.GetProperty("results");
+            if (!TryGetRows(results, pullSpacesIndex, out _) || !TryGetRows(results, pullTabsIndex, out _) ||
+                !TryGetRows(results, deletedIndex, out var spaces) || !TryGetRows(results, deletedIndex + 1, out var tabs))
+                return new SyncResult { Message = "Respuesta de sincronización incompleta." };
 
+            ParseSpacesResult(results, pullSpacesIndex, result.RemoteSpaces);
+            ParseTabsResult(results, pullTabsIndex, config.DeviceId, result);
+            foreach (var row in spaces.EnumerateArray())
+                result.DeletedSpaces.Add(ReadCellString(row[0]));
+            foreach (var row in tabs.EnumerateArray())
+                result.DeletedTabs.Add(ReadCellString(row[0]));
+
+            _lastEndpoint = pipelineUrl;
+            _sentTabs = tabVersions;
+            _sentSpaces = spaceVersions;
             return result;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            return new SyncResult { Message = "Datos de sincronización inválidos." };
         }
     }
 
@@ -246,12 +298,11 @@ public sealed class TursoSyncService : IDisposable
 
             var doc = JsonDocument.Parse(body);
             if (doc.RootElement.TryGetProperty("results", out var resultsEl) &&
-                resultsEl.ValueKind == JsonValueKind.Array)
+                resultsEl.ValueKind == JsonValueKind.Array && resultsEl.GetArrayLength() == statements.Count + 1)
             {
                 foreach (var item in resultsEl.EnumerateArray())
                 {
-                    if (item.TryGetProperty("type", out var typeProp) &&
-                        typeProp.GetString() == "error")
+                    if (!item.TryGetProperty("type", out var typeProp) || typeProp.GetString() != "ok")
                     {
                         string msg = item.TryGetProperty("error", out var errObj) &&
                                      errObj.TryGetProperty("message", out var msgProp)
@@ -263,6 +314,11 @@ public sealed class TursoSyncService : IDisposable
                 }
             }
 
+            else
+            {
+                doc.Dispose();
+                return (false, null, "Respuesta incompleta de Turso.");
+            }
             return (true, doc, null);
         }
         catch (TaskCanceledException)
@@ -343,7 +399,8 @@ public sealed class TursoSyncService : IDisposable
 
         foreach (var row in rows.EnumerateArray())
         {
-            if (row.GetArrayLength() < 6) continue;
+            if (row.GetArrayLength() < 6 || !LocalStateService.IsSafeSpaceId(ReadCellString(row[0])))
+                throw new JsonException("Espacio remoto inválido.");
             target.Add(new LocalSpaceState
             {
                 Id = ReadCellString(row[0]),
@@ -360,14 +417,14 @@ public sealed class TursoSyncService : IDisposable
         JsonElement resultsArray,
         int index,
         string localDeviceId,
-        List<LocalTabState> pinnedTabs,
-        List<RemoteDeviceTab> otherDeviceTabs)
+        SyncResult result)
     {
         if (!TryGetRows(resultsArray, index, out var rows)) return;
 
         foreach (var row in rows.EnumerateArray())
         {
-            if (row.GetArrayLength() < 8) continue;
+            if (row.GetArrayLength() < 8 || string.IsNullOrWhiteSpace(ReadCellString(row[0])))
+                throw new JsonException("Pestaña remota inválida.");
 
             string id = ReadCellString(row[0]);
             string spaceId = ReadCellString(row[1]);
@@ -380,7 +437,7 @@ public sealed class TursoSyncService : IDisposable
 
             if (isPinned)
             {
-                pinnedTabs.Add(new LocalTabState
+                result.RemotePinnedTabs.Add(new LocalTabState
                 {
                     Id = id,
                     SpaceId = spaceId,
@@ -392,9 +449,11 @@ public sealed class TursoSyncService : IDisposable
                     UpdatedAt = updatedAt
                 });
             }
-            else if (!string.Equals(deviceId, localDeviceId, StringComparison.Ordinal))
+            else
             {
-                otherDeviceTabs.Add(new RemoteDeviceTab
+                result.UnpinnedTabs[id] = updatedAt;
+                if (deviceId == localDeviceId) continue;
+                result.RemoteDeviceTabs.Add(new RemoteDeviceTab
                 {
                     Id = id,
                     SpaceId = spaceId,
@@ -435,7 +494,7 @@ public sealed class TursoSyncService : IDisposable
     private static long ReadCellLong(JsonElement cell)
     {
         string raw = ReadCellString(cell);
-        return long.TryParse(raw, out long parsed) ? parsed : 0;
+        return long.TryParse(raw, out long parsed) ? parsed : throw new JsonException("Valor numérico remoto inválido.");
     }
 
     private static string Truncate(string s, int maxLen)

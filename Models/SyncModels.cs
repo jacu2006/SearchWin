@@ -15,6 +15,8 @@ public sealed class LocalAppState
 
 public sealed class AppSettings
 {
+    public AppSettings Snapshot() => (AppSettings)MemberwiseClone();
+
     public string WebViewStyle { get; set; } = "RoundedCard"; // "RoundedCard" | "EdgeToEdge"
     public bool EdgeToEdgeWhenMaximized { get; set; } = false;
     public string SidebarPosition { get; set; } = "Left";     // "Left" | "Right"
@@ -91,9 +93,28 @@ public sealed class RemoteDeviceTab
 public sealed class SyncResult
 {
     public bool Success { get; set; }
+    public bool IsIncremental { get; set; }
+    public bool HasDeleteConflicts { get; private set; }
     public string Message { get; set; } = string.Empty;
     public long SyncedAtMs { get; set; }
+    public HashSet<string> DeletedSpaces { get; } = new();
+    public HashSet<string> DeletedTabs { get; } = new();
+    public Dictionary<string, long> UnpinnedTabs { get; } = new();
     public List<LocalSpaceState> RemoteSpaces { get; set; } = new();
     public List<LocalTabState> RemotePinnedTabs { get; set; } = new();
     public List<RemoteDeviceTab> RemoteDeviceTabs { get; set; } = new();
+
+    public void AcknowledgeDeletes(LocalAppState sent, List<DeletedEntityRecord> spaces, List<DeletedEntityRecord> tabs)
+    {
+        if (!Success) return;
+        var sentSpaces = sent.DeletedSpaces.ToHashSet();
+        var sentTabs = sent.DeletedTabs.ToHashSet();
+        var activeSpaces = RemoteSpaces.Select(s => s.Id).ToHashSet();
+        var activeTabs = RemotePinnedTabs.Select(t => t.Id).Concat(UnpinnedTabs.Keys).ToHashSet();
+        // Un UPDATE sin filas afectadas puede indicar una versión remota más reciente.
+        HasDeleteConflicts = sentSpaces.Any(d => activeSpaces.Contains(d.Id)) ||
+            sentTabs.Any(d => activeTabs.Contains(d.Id));
+        spaces.RemoveAll(d => sentSpaces.Contains(d) && !activeSpaces.Contains(d.Id));
+        tabs.RemoveAll(d => sentTabs.Contains(d) && !activeTabs.Contains(d.Id));
+    }
 }

@@ -27,7 +27,9 @@ Navegador de escritorio para Windows construido con **WPF (.NET 8)** y **Microso
 ```text
 SearchWin/
 ├── App.xaml / App.xaml.cs               # Punto de entrada de la aplicación WPF
-├── MainWindow.xaml / MainWindow.xaml.cs # Ventana principal, pestañas, espacios, Split View y WebView2
+├── MainWindow.xaml / MainWindow.xaml.cs # Inicio, servicios y cierre de la ventana principal
+├── Views/                               # Eventos y controles WPF de MainWindow por función
+├── Tests/                               # Pruebas automatizadas con xUnit
 ├── GlanceWindow.xaml / .cs              # Vista previa rápida de enlaces (Shift + Clic)
 ├── DownloadsWindow.xaml / .cs           # Gestor de descargas
 ├── SettingsWindow.xaml / .cs            # Configuración general y de sincronización
@@ -39,6 +41,13 @@ SearchWin/
 │   ├── DownloadItem.cs                  # Modelo de elementos descargados
 │   └── SyncModels.cs                    # Modelos de estado local y sincronización
 └── Services/
+    ├── BrowserSession.cs                # Pestañas, historial, restauración y captura de la sesión
+    ├── SessionMerger.cs                 # Aplicación de cambios de otros dispositivos
+    ├── NavigationService.cs             # Resolución de direcciones y búsquedas
+    ├── WebViewEnvironmentProvider.cs    # Perfiles de WebView2
+    ├── PageScripts.cs                   # Scripts de página y validación de selectores
+    ├── FaviconService.cs                # Lectura y decodificación de iconos
+    ├── DownloadService.cs               # Seguimiento de descargas
     ├── AdBlockService.cs                # Bloqueo de dominios y limpieza de parámetros de rastreo
     ├── LocalStateService.cs             # Persistencia local en AppData
     └── TursoSyncService.cs              # Sincronización remota vía Turso HTTP API
@@ -51,3 +60,13 @@ dotnet restore
 dotnet build
 dotnet run
 ```
+
+## Pruebas automatizadas
+
+Desde la raíz del repositorio en Windows x64, ejecuta la batería de xUnit con el siguiente comando.
+
+```powershell
+dotnet test Tests/SearchWin.Tests.csproj -c Release
+```
+
+Las pruebas de persistencia usan carpetas temporales y DPAPI del usuario de Windows. Las de sincronización simulan las respuestas HTTP de Turso. La primera ejecución restaura las dependencias de prueba desde NuGet.
