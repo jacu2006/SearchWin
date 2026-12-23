@@ -73,6 +73,8 @@ public sealed class DownloadItem : INotifyPropertyChanged
         }
     }
 
+    internal string? TabId { get; init; }
+
     public bool IsInProgress
     {
         get => _isInProgress;

@@ -35,7 +35,7 @@ public partial class MainWindow
         if (webView.Handle == IntPtr.Zero || webView.ActualWidth <= 0 || webView.ActualHeight <= 0)
             return;
 
-        double radius = IsEdgeToEdgeActive ? 0.0 : CardCornerRadius;
+        double radius = webView == _fullView || IsEdgeToEdgeActive ? 0.0 : CardCornerRadius;
 
         NativeWindowHelper.ApplyRoundedCornersToHwnd(
             webView.Handle,
@@ -389,7 +389,7 @@ public partial class MainWindow
         if (_showShortcutBadges && (Keyboard.Modifiers & ModifierKeys.Control) == 0)
             ClearShortcutBadges();
 
-        if (_isSidebarPinnedOpen || WindowState == WindowState.Minimized)
+        if (_fullView != null || _isSidebarPinnedOpen || WindowState == WindowState.Minimized)
         {
             _edgePollTimer.Stop();
             return;

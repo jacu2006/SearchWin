@@ -21,6 +21,7 @@ public partial class MainWindow
 
         if (opening)
         {
+            if (_aiWebView?.CoreWebView2?.IsSuspended == true) _aiWebView.CoreWebView2.Resume();
             AiPanelContainer.Visibility = Visibility.Visible;
             AiPanelContainer.IsHitTestVisible = true;
             if (_aiWebView != null)
@@ -133,7 +134,11 @@ public partial class MainWindow
             _aiWebView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             _aiWebView.CoreWebView2.WebResourceRequested += (s, e) => HandleWebResourceRequested(view, e);
             _aiWebView.CoreWebView2.PermissionRequested += CoreWebView2_PermissionRequested;
-            _aiWebView.CoreWebView2.Navigate(_currentAiUrl);
+            WatchFullScreen(view);
+            _aiActivity = new Services.PageActivity(view.CoreWebView2);
+            await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(Services.PageActivity.Install);
+            if (_closing || view != _aiWebView) return;
+            view.CoreWebView2.Navigate(_currentAiUrl);
         }
 
         if (_aiPanelVisible)

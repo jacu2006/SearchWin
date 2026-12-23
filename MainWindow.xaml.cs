@@ -46,7 +46,7 @@ public partial class MainWindow : Window
     private GlanceWindow? _activeGlanceWindow;
     private DownloadsWindow? _downloadsWindow;
     private SettingsWindow? _settingsWindow;
-    private bool AnimationsDisabled => _appSettings.DisableAnimations;
+    private bool AnimationsDisabled => _appSettings.DisableAnimations || _appSettings.ProfileName == "Eco" || _minimizedAt != null;
 
     public MainWindow()
     {
@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         SpacesList.ItemsSource = _session.Spaces;
         RemoteTabsList.ItemsSource = _session.RemoteDeviceTabs;
         Loaded += MainWindow_Loaded;
+        _minimizeTimer.Tick += MinimizeTimer_Tick;
 
         _sidebarHideTimer.Interval = TimeSpan.FromMilliseconds(180);
         _sidebarHideTimer.Tick += SidebarHideTimer_Tick;
@@ -146,7 +147,8 @@ public partial class MainWindow : Window
         }
 
         // Temporizador de hibernación automática cada 30 segundos
-        _hibernationTimer.Interval = TimeSpan.FromSeconds(30);
+        UpdatePerformanceMode();
+        _hibernationTimer.Interval = TimeSpan.FromSeconds(15);
         _hibernationTimer.Tick += HibernationTimer_Tick;
         _hibernationTimer.Start();
 
@@ -210,6 +212,8 @@ public partial class MainWindow : Window
 
     private void Window_StateChanged(object? sender, EventArgs e)
     {
+        HandleWindowVisibility();
+        if (_fullView != null) return;
         bool isMaximized = WindowState == WindowState.Maximized;
         if (WindowState == WindowState.Maximized || WindowState == WindowState.Normal)
         {
@@ -235,7 +239,10 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _closing = true;
+        LeaveFullScreen();
+        _taskManager?.Close();
         _favicons.Stop();
+        _minimizeTimer.Stop();
         _hibernationTimer.Stop();
         _sidebarHideTimer.Stop();
         _edgePollTimer.Stop();

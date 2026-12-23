@@ -1,72 +1,153 @@
-# SearchWin
+<p align="center">
+  <img src="Assets/Logo/SearchWin-256.png" width="96" height="96" alt="Icono de SearchWin">
+</p>
 
-Navegador de escritorio para Windows construido con **WPF (.NET 8)** y **Microsoft Edge WebView2**, inspirado en flujos modernos de navegación por espacios, pestañas verticales y vista dividida.
+<h1 align="center">SearchWin</h1>
 
-## Características principales
+<p align="center">
+  Navegador para Windows con pestañas verticales, espacios con sesiones independientes y vista dividida.
+</p>
 
-- **Espacios de trabajo (*Spaces*):** Organiza tus pestañas por contexto, con soporte para espacios aislados (`is_isolated`) y pestañas fijadas (*pinned*).
-- **Barra lateral adaptable:** Barra vertical fijable o colapsable con modo superpuesto al pasar el cursor.
-- **Vista dividida (*Split View*):** Visualiza dos pestañas lado a lado dentro de la misma ventana.
-- **Glance (`Shift + Clic` en enlaces):** Abre una vista previa flotante (`GlanceWindow`) sin perder el contexto de la pestaña actual, con opción de promoverla a una pestaña completa.
-- **Suspensión automática de pestañas (*Auto-Sleep*):** Libera recursos suspendiendo pestañas inactivas tras 5 minutos.
-- **Bloqueo de anuncios y rastreadores (`AdBlockService`):** Bloquea dominios de publicidad/telemetría conocidos y limpia parámetros de seguimiento en URLs (`fbclid`, `gclid`, `mc_cid`, `mc_eid`, `si`, entre otros).
-- **Modo lectura (*Reader Mode*):** Extrae el contenido principal de artículos para una lectura sin distracciones.
-- **Panel de IA integrado:** Panel lateral expandible para consultar herramientas de IA mientras navegas.
-- **Herramientas por pestaña:** Modo oscuro forzado, selector para ocultar elementos de la página (*Hide Anything*) y Picture-in-Picture.
-- **Gestor de descargas y configuración:** Ventanas dedicadas (`DownloadsWindow` y `SettingsWindow`).
-- **Persistencia local y sincronización:** Guarda el estado localmente en `%LocalAppData%\SearchWin\` (`state.json` y `sync_config.json`) y soporta sincronización opcional de espacios y pestañas mediante **Turso** (`TursoSyncService`).
+<p align="center">
+  <strong>Windows 10 y 11 · x64</strong> &nbsp; · &nbsp; .NET 8 &nbsp; · &nbsp; WPF &nbsp; · &nbsp; Microsoft Edge WebView2
+</p>
 
-## Requisitos
+<p align="center">
+  <a href="#inicio">Inicio rápido</a> &nbsp; · &nbsp;
+  <a href="#espacios">Espacios</a> &nbsp; · &nbsp;
+  <a href="#rendimiento">Rendimiento</a> &nbsp; · &nbsp;
+  <a href="#atajos">Atajos</a> &nbsp; · &nbsp;
+  <a href="#datos">Datos</a> &nbsp; · &nbsp;
+  <a href="#desarrollo">Desarrollo</a>
+</p>
 
-- Windows 10/11 (x64)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (incluido por defecto en Windows 11)
+![SearchWin con el espacio Viajes, tres pestañas fijadas y una guía ilustrada de Patagonia](docs/capturas/espacio.png)
 
-## Estructura del proyecto
+SearchWin agrupa las páginas de cada proyecto en una barra lateral. Puedes mantener abiertas dos cuentas de un mismo sitio en espacios distintos, consultar dos páginas en paralelo y decidir cuándo se suspenden las pestañas que dejas en segundo plano.
 
-```text
-SearchWin/
-├── App.xaml / App.xaml.cs               # Punto de entrada de la aplicación WPF
-├── MainWindow.xaml / MainWindow.xaml.cs # Inicio, servicios y cierre de la ventana principal
-├── Views/                               # Eventos y controles WPF de MainWindow por función
-├── Tests/                               # Pruebas automatizadas con xUnit
-├── GlanceWindow.xaml / .cs              # Vista previa rápida de enlaces (Shift + Clic)
-├── DownloadsWindow.xaml / .cs           # Gestor de descargas
-├── SettingsWindow.xaml / .cs            # Configuración general y de sincronización
-├── Helpers/
-│   └── NativeWindowHelper.cs            # Utilidades de ventana nativa en Windows
-├── Models/
-│   ├── BrowserSpace.cs                  # Modelo de espacios de trabajo
-│   ├── BrowserTab.cs                    # Modelo de pestañas
-│   ├── DownloadItem.cs                  # Modelo de elementos descargados
-│   └── SyncModels.cs                    # Modelos de estado local y sincronización
-└── Services/
-    ├── BrowserSession.cs                # Pestañas, historial, restauración y captura de la sesión
-    ├── SessionMerger.cs                 # Aplicación de cambios de otros dispositivos
-    ├── NavigationService.cs             # Resolución de direcciones y búsquedas
-    ├── WebViewEnvironmentProvider.cs    # Perfiles de WebView2
-    ├── PageScripts.cs                   # Scripts de página y validación de selectores
-    ├── FaviconService.cs                # Lectura y decodificación de iconos
-    ├── DownloadService.cs               # Seguimiento de descargas
-    ├── AdBlockService.cs                # Bloqueo de dominios y limpieza de parámetros de rastreo
-    ├── LocalStateService.cs             # Persistencia local en AppData
-    └── TursoSyncService.cs              # Sincronización remota vía Turso HTTP API
-```
+<a name="inicio"></a>
 
-## Compilación y ejecución
+## Inicio rápido
+
+Para compilar desde el código fuente necesitas **Windows 10 u 11 de 64 bits**, el [SDK de .NET 8](https://dotnet.microsoft.com/es-es/download/dotnet/8.0) y [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). La primera restauración descarga las dependencias desde NuGet.
+
+Abre PowerShell en la raíz del repositorio y ejecuta estos comandos.
 
 ```powershell
-dotnet restore
-dotnet build
-dotnet run
+dotnet restore SearchWin.csproj
+dotnet build SearchWin.csproj -c Release --no-restore
+dotnet run --project SearchWin.csproj -c Release --no-build
 ```
 
-## Pruebas automatizadas
+El ejecutable queda en `bin\Release\net8.0-windows\win-x64\SearchWin.exe`. Conserva los archivos que lo acompañan. La compilación depende de **.NET Desktop Runtime 8** y de **WebView2 Runtime** en el equipo de destino.
 
-Desde la raíz del repositorio en Windows x64, ejecuta la batería de xUnit con el siguiente comando.
+<a name="espacios"></a>
+
+## Espacios y pestañas
+
+1. **Crea un espacio.** Pulsa **+** al pie de la barra lateral y escribe un nombre. Activa **Aislar cookies y sesiones** si quieres iniciar sesión con otra cuenta en ese espacio.
+2. **Fija lo que usas a diario.** Haz clic derecho en una pestaña y elige **Fijar pestaña (Pin)**. Sus accesos quedan encima de las pestañas normales.
+3. **Consulta dos páginas a la vez.** Con una página abierta, haz clic derecho en otra pestaña y elige **Abrir en vista dividida**. Arrastra el separador para repartir el ancho.
+
+![Vista dividida de SearchWin con una guía de Patagonia a la izquierda y un itinerario de tres días a la derecha](docs/capturas/vista-dividida.png)
+
+*Capturas de SearchWin con páginas locales de demostración. Latitud y Cuaderno ilustran cómo consultar una guía mientras organizas el viaje.*
+
+Para consultar un enlace sin perder tu lugar, usa **Mayús + clic**. La vista previa flotante *Glance* permite abrir la página en una pestaña completa si decides conservarla.
+
+### Herramientas de navegación
+
+- **Lectura y apariencia.** Extrae el texto principal de un artículo, fuerza el modo oscuro por sitio u oculta elementos de una página. Puedes restaurar los elementos desde el menú de la pestaña.
+- **Vídeo y audio.** Usa el minirreproductor, abre un vídeo en una ventana flotante o activa la pantalla completa del reproductor para ocupar el monitor.
+- **Panel de IA.** Abre Gemini, ChatGPT o Claude junto a la página actual desde el botón **IA**.
+- **Bloqueo de contenido.** El botón **AdBlock** controla el bloqueo de dominios conocidos de publicidad y rastreo. SearchWin también elimina determinados parámetros de seguimiento de los enlaces.
+- **Descargas.** Consulta el progreso y accede a los archivos descargados desde el gestor de descargas.
+
+## Rendimiento
+
+Abre **Configuración** con <kbd>Ctrl</kbd> + <kbd>,</kbd> y busca **Rendimiento**. El perfil se aplica al seleccionarlo. Cada uno conserva sus propios tiempos. Pulsa **Guardar tiempos** antes de cambiar de perfil o **Restablecer perfil** para recuperar los valores de la tabla.
+
+| Perfil | Suspender al minimizar | Suspender pestaña inactiva | Liberar vista inactiva | Sincronizar al minimizar |
+| --- | ---: | ---: | ---: | ---: |
+| Eco | 5 s | 30 s | 5 min | 10 min |
+| **Equilibrado** · inicial | 30 s | 3 min | 15 min | 5 min |
+| Rendimiento | 2 min | 10 min | 60 min | 1 min |
+
+![Configuración de SearchWin con los cuatro tiempos editables del perfil Eco](docs/capturas/perfil-eco.png)
+
+**Eco** aplaza la carga de los enlaces web abiertos en segundo plano hasta que los seleccionas. **Rendimiento** conserva las vistas durante más tiempo para facilitar los cambios frecuentes de pestaña. Si queda poca RAM, SearchWin puede acortar los plazos de las pestañas inactivas en cualquier perfil.
+
+### Suspender o liberar memoria
+
+| Acción | Qué ocurre al volver |
+| --- | --- |
+| **Suspender** | SearchWin conserva la vista de WebView2 y reanuda la página sin recargarla. |
+| **Liberar memoria** | SearchWin descarta la vista, recarga la URL al abrir la pestaña e intenta recuperar el desplazamiento vertical. Se puede perder el historial interno o el estado dinámico de la página. |
+
+Al minimizar, SearchWin oculta las vistas de inmediato. Si restauras la ventana antes de que termine el plazo, cancela la suspensión pendiente. En equipos compatibles con Windows 11 también solicita el modo de eficiencia EcoQoS para el proceso de la interfaz.
+
+### Administrador de tareas
+
+Abre **Tareas** o pulsa <kbd>Mayús</kbd> + <kbd>Esc</kbd>. La columna **Diagnóstico** ayuda a identificar por qué una pestaña sigue activa, por ejemplo, si se detectó un formulario editado, una descarga o reproducción multimedia. Selecciona una pestaña para abrirla, suspenderla o liberar su memoria.
+
+![Administrador de tareas con el historial de RAM y CPU, una pestaña suspendida y los procesos de WebView2](docs/capturas/tareas.png)
+
+Las gráficas muestran hasta cinco minutos de actividad mientras el administrador está abierto. El consumo se presenta por **proceso**, ya que varias pestañas pueden compartir uno. La suma de RAM residente puede contar memoria compartida más de una vez. Las cifras de la captura pertenecen a la sesión de demostración.
+
+## Atajos
+
+| Acción | Atajo |
+| --- | --- |
+| Nueva pestaña / reabrir la última cerrada | `Ctrl + T` / `Ctrl + Mayús + T` |
+| Cerrar la pestaña o suspenderla si está fijada | `Ctrl + W` |
+| Ir a la barra de direcciones | `Ctrl + L` |
+| Pestaña siguiente / anterior | `Ctrl + Tab` / `Ctrl + Mayús + Tab` |
+| Cambiar de espacio por posición | `Ctrl + Mayús + 1…9` |
+| Mostrar u ocultar la barra lateral | `Ctrl + S` |
+| Alternar la vista dividida | `Ctrl + Alt + S` |
+| Vista previa de un enlace | `Mayús + clic` |
+| Alternar el modo lectura | `Ctrl + Mayús + R` |
+| Forzar el modo oscuro del sitio | `Ctrl + Mayús + D` |
+| Seleccionar un elemento para ocultarlo | `Ctrl + Mayús + H` |
+| Vídeo flotante | `Ctrl + Mayús + P` |
+| Abrir o cerrar el panel de IA | `Ctrl + Alt + A` |
+| Administrador de tareas | `Mayús + Esc` |
+| Configuración | `Ctrl + ,` |
+
+<a name="datos"></a>
+
+## Datos y sincronización
+
+SearchWin guarda la sesión y la configuración en `%LOCALAPPDATA%\SearchWin\`. Puedes utilizar el navegador sin configurar Turso.
+
+- **Sesión local.** SearchWin protege el contenido de `state.json` y el token de Turso de `sync_config.json` con DPAPI de la cuenta de Windows.
+- **Perfiles web.** Los espacios compartidos usan `Shared\`. Cada espacio aislado usa su propio directorio en `Spaces\`. El panel de IA utiliza el perfil compartido.
+- **Sincronización opcional.** Para conectar una base de datos de Turso, abre **Sync**, activa la sincronización, introduce la URL de la base (`libsql://` o `https://`) y su token, y pulsa **Guardar y sync**.
+
+> [!IMPORTANT]
+> El aislamiento separa las cookies y sesiones web. Si activas la sincronización, SearchWin también envía a Turso los nombres de los espacios aislados y los títulos y URL de sus pestañas. Tenlo en cuenta si trabajas con enlaces privados.
+
+## Desarrollo
+
+### Pruebas
+
+Ejecuta la suite xUnit desde la raíz del repositorio en Windows x64.
 
 ```powershell
 dotnet test Tests/SearchWin.Tests.csproj -c Release
 ```
 
-Las pruebas de persistencia usan carpetas temporales y DPAPI del usuario de Windows. Las de sincronización simulan las respuestas HTTP de Turso. La primera ejecución restaura las dependencias de prueba desde NuGet.
+Las pruebas de persistencia emplean directorios temporales y DPAPI del usuario de Windows. Las pruebas de sincronización simulan las respuestas HTTP de Turso y no necesitan credenciales reales.
+
+### Mapa del proyecto
+
+| Ubicación | Responsabilidad |
+| --- | --- |
+| [MainWindow.xaml](MainWindow.xaml) y [MainWindow.xaml.cs](MainWindow.xaml.cs) | Interfaz principal, inicialización y cierre. |
+| [Views/](Views/) | Navegación, pestañas, vista dividida, pantalla completa y atajos. |
+| [Models/](Models/) | Espacios, pestañas, perfiles y datos de sesión. |
+| [Services/](Services/) | Persistencia, sincronización, WebView2, descargas y política de memoria. |
+| [Helpers/](Helpers/) | Integración con las ventanas nativas, DPAPI y EcoQoS. |
+| [Configuración](SettingsWindow.xaml) y [administrador de tareas](TaskManagerWindow.xaml) | Ajustes del navegador y diagnóstico de recursos. |
+| [Tests/](Tests/) | Pruebas automatizadas con xUnit. |
+| [registro-de-cambios/](registro-de-cambios/) | Cambios, verificaciones y mediciones por fecha. |

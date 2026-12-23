@@ -25,6 +25,32 @@ public sealed class AppSettings
     public string SearchEngine { get; set; } = "DuckDuckGo";  // "DuckDuckGo" | "Google" | "Brave" | "Startpage"
     public string StartupBehavior { get; set; } = "ContinueSession"; // "NewTab" | "ContinueSession"
     public bool OpenLinksInBackground { get; set; }
+    public string PerformanceProfile { get; set; } = "Equilibrado";
+    public PerformancePreset? Eco { get; set; }
+    public PerformancePreset? Balanced { get; set; }
+    public PerformancePreset? Performance { get; set; }
+
+    internal string ProfileName => PerformanceProfile is "Eco" or "Rendimiento" ? PerformanceProfile : "Equilibrado";
+
+    internal PerformancePreset Preset
+    {
+        get
+        {
+            var preset = ProfileName switch { "Eco" => Eco, "Rendimiento" => Performance, _ => Balanced };
+            return preset is { Valid: true } ? preset : PerformancePreset.Default(ProfileName);
+        }
+        set
+        {
+            if (!value.Valid) throw new ArgumentOutOfRangeException(nameof(value));
+            switch (ProfileName)
+            {
+                case "Eco": Eco = value; break;
+                case "Rendimiento": Performance = value; break;
+                default: Balanced = value; break;
+            }
+        }
+    }
+
     public bool DisableAnimations { get; set; }
 }
 

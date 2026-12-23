@@ -43,6 +43,8 @@ public partial class SettingsWindow : Window
 
         CheckEdgeToEdgeMaximized.IsChecked = settings.EdgeToEdgeWhenMaximized;
         CheckDisableAnimations.IsChecked = settings.DisableAnimations;
+        SelectByTag(ComboProfile, settings.ProfileName);
+        LoadTimes();
         SelectByTag(ComboStartupBehavior, settings.StartupBehavior);
         SelectByTag(ComboTabIcons, settings.TabIconMode);
         SelectByTag(ComboTabDensity, settings.TabDensity);
@@ -148,6 +150,46 @@ public partial class SettingsWindow : Window
         if (_isInitializing) return;
         _settings.WebViewStyle = RadioWebEdge.IsChecked == true ? "EdgeToEdge" : "RoundedCard";
         _onSettingsChanged(_settings);
+    }
+
+    private void Profile_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        _settings.PerformanceProfile = GetSelectedTag(ComboProfile, "Equilibrado");
+        LoadTimes();
+        _onSettingsChanged(_settings);
+    }
+
+    private void LoadTimes()
+    {
+        var preset = _settings.Preset;
+        MinimizeTime.Text = preset.MinimizeSeconds.ToString();
+        SuspendTime.Text = preset.SuspendSeconds.ToString();
+        ReleaseTime.Text = preset.ReleaseMinutes.ToString();
+        SyncTime.Text = preset.SyncMinutes.ToString();
+        TimesFeedback.Text = "Guarda los tiempos antes de cambiar de perfil.";
+    }
+
+    private void SaveTimes_Click(object sender, RoutedEventArgs e)
+    {
+        static int Read(TextBox field) => int.TryParse(field.Text, out int number) ? number : 0;
+        var preset = new PerformancePreset(Read(MinimizeTime), Read(SuspendTime), Read(ReleaseTime), Read(SyncTime));
+        if (!preset.Valid)
+        {
+            TimesFeedback.Text = "Usa 1–3600 s, 5–86400 s, 1–1440 min y 1–60 min. La liberación debe ser posterior a la suspensión.";
+            return;
+        }
+        _settings.Preset = preset;
+        _onSettingsChanged(_settings);
+        TimesFeedback.Text = "Tiempos guardados para " + _settings.ProfileName + ".";
+    }
+
+    private void ResetTimes_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.Preset = PerformancePreset.Default(_settings.ProfileName);
+        LoadTimes();
+        _onSettingsChanged(_settings);
+        TimesFeedback.Text = "Valores predeterminados restaurados.";
     }
 
     private void SettingControl_Changed(object sender, RoutedEventArgs e)

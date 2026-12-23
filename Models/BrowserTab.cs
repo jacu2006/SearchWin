@@ -29,6 +29,11 @@ public class BrowserTab : INotifyPropertyChanged
     public bool IsPausedFromMiniPlayer { get; set; }
     public WebView2? WebView { get; set; }
     internal Task? Initialization { get; set; }
+    internal Services.PageActivity? Activity { get; set; }
+    internal string? SleepDiagnostic { get; set; }
+    internal int? IdleScroll { get; set; }
+    internal long IdleRevision { get; set; }
+    internal (string Url, int Y)? RestoreScroll { get; set; }
     internal long NavigationVersion { get; set; }
 
     public BrowserTab(string? id = null)

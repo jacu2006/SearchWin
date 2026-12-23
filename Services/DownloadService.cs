@@ -10,7 +10,7 @@ internal sealed class DownloadService(Dispatcher dispatcher)
 {
     internal ObservableCollection<DownloadItem> Items { get; } = new();
 
-    internal void Start(CoreWebView2DownloadStartingEventArgs e)
+    internal void Start(CoreWebView2DownloadStartingEventArgs e, string tabId)
     {
         // Desactiva el popup nativo de descargas de Chromium/Edge
         e.Handled = true;
@@ -30,6 +30,7 @@ internal sealed class DownloadService(Dispatcher dispatcher)
         var op = e.DownloadOperation;
         var item = new DownloadItem
         {
+            TabId = tabId,
             FileName = Path.GetFileName(targetPath),
             FullPath = targetPath,
             TotalBytes = op.TotalBytesToReceive.HasValue ? (long)op.TotalBytesToReceive.Value : 0,

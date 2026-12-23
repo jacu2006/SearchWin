@@ -82,6 +82,7 @@ public partial class MainWindow
     private void ApplySettings(AppSettings settings, bool persist)
     {
         _appSettings = settings;
+        UpdatePerformanceMode();
 
         // 1. Densidad de pestañas y Pins
         bool spacious = string.Equals(settings.TabDensity, "Spacious", StringComparison.OrdinalIgnoreCase);

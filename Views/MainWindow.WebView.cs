@@ -19,13 +19,15 @@ public partial class MainWindow
         await webView.EnsureCoreWebView2Async(env);
         if (_closing || tab.WebView != webView) return;
 
+        WatchFullScreen(webView);
+        tab.Activity = new PageActivity(webView.CoreWebView2);
         webView.CoreWebView2.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Dark;
         webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
         webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         webView.CoreWebView2.WebResourceRequested += (s, e) => HandleWebResourceRequested(webView, e);
         webView.CoreWebView2.DownloadStarting += (_, e) =>
         {
-            _downloads.Start(e);
+            _downloads.Start(e, tab.Id);
             BtnDownloads.Visibility = Visibility.Visible;
         };
 
@@ -44,6 +46,13 @@ public partial class MainWindow
 
         webView.CoreWebView2.NavigationCompleted += async (_, e) =>
         {
+            if (tab.WebView != webView) return;
+            if (tab.RestoreScroll is { } saved)
+            {
+                tab.RestoreScroll = null;
+                if (e.IsSuccess && saved.Y > 0 && saved.Url == tab.Url)
+                    await ObserveAsync(webView.ExecuteScriptAsync(PageActivity.RestorePosition(saved.Y)), "Restaurar posición");
+            }
             if (e.IsSuccess && tab.UseFavicon && tab.WebView == webView && tab.FaviconSource == null)
                 await ObserveAsync(_favicons.UpdateAsync(tab), "Icono");
         };
@@ -104,6 +113,7 @@ public partial class MainWindow
         string key = Guid.NewGuid().ToString("N");
         webView.CoreWebView2.NavigationStarting += (_, _) =>
         {
+            tab.SleepDiagnostic = null;
             if (_pickerTab == tab) _pickerTab = null;
         };
         webView.CoreWebView2.WebMessageReceived += (_, e) =>
@@ -112,7 +122,7 @@ public partial class MainWindow
         };
         string script = DocumentHookScript.Replace("__BRIDGE_KEY__", key)
             .Replace("__PICKER__", HideAnythingPickerScript);
-        await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
+        await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PageActivity.Install + "\n" + script);
     }
 
     private void AttachWebViewToHost(BrowserTab tab, WebView2 webView)

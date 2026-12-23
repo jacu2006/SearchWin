@@ -10,8 +10,6 @@ namespace SearchWin;
 
 public partial class MainWindow
 {
-    private static readonly TimeSpan AutoSleepThreshold = TimeSpan.FromMinutes(5);
-
     private async Task SwitchSpaceAsync(BrowserSpace targetSpace)
     {
         if (_activeSpace != null)
@@ -50,6 +48,12 @@ public partial class MainWindow
         var tab = BrowserSession.AddTab(space, _appSettings, initialUrl, isPinned);
         if (activate && space == _activeSpace)
             await ActivateTabAsync(tab);
+        else if (!activate && ProfileName == "Eco" && Restorable(tab.Url))
+        {
+            // En Eco, reservar la pestaña sin crear un proceso de contenido hasta abrirla.
+            tab.Title = new Uri(tab.Url).IdnHost;
+            tab.IsSuspended = true;
+        }
         else if (!tab.IsNewTabPage)
         {
             await EnsureWebViewAndNavigateAsync(tab, space, tab.Url);
@@ -148,6 +152,7 @@ public partial class MainWindow
     {
         if (_closing || tab.SpaceId != _activeSpace.Id ||
             (!_activeSpace.PinnedTabs.Contains(tab) && !_activeSpace.Tabs.Contains(tab))) return;
+        if (_fullView != null) LeaveFullScreen();
         if (_splitTab == tab)
         {
             SwapSplitViewPanes();
@@ -201,15 +206,8 @@ public partial class MainWindow
             if (tab.WebView != null)
             {
                 AttachWebViewToHost(tab, tab.WebView);
+                ResumeTab(tab);
                 tab.WebView.Visibility = Visibility.Visible;
-
-                if (tab.IsSuspended && tab.WebView.CoreWebView2 != null)
-                {
-                    if (tab.WebView.CoreWebView2.IsSuspended)
-                        tab.WebView.CoreWebView2.Resume();
-
-                    tab.IsSuspended = false;
-                }
 
                 ApplyRoundedRegion(tab.WebView);
             }
@@ -286,6 +284,10 @@ public partial class MainWindow
 
     private void ReleaseView(BrowserTab tab)
     {
+        if (_fullView != null && _fullView == tab.WebView) LeaveFullScreen();
+        tab.Activity = null;
+        tab.SleepDiagnostic = null;
+        tab.IdleScroll = null;
         tab.NavigationVersion++;
         tab.Initialization = null;
         if (_pickerTab == tab) _pickerTab = null;
@@ -347,29 +349,6 @@ public partial class MainWindow
         }
     }
 
-    private async Task HibernateInactiveTabsAsync()
-    {
-        var now = DateTime.UtcNow;
-
-        foreach (var space in _session.Spaces.ToList())
-        {
-            var allTabs = space.PinnedTabs.Concat(space.Tabs).ToList();
-            foreach (var tab in allTabs)
-            {
-                if (tab.IsActive || tab == _splitTab || tab.IsSuspended || tab.IsNewTabPage || tab.WebView?.CoreWebView2 == null)
-                    continue;
-
-                if (tab.WebView.CoreWebView2.IsDocumentPlayingAudio)
-                    continue;
-
-                if (now - tab.LastActiveUtc >= AutoSleepThreshold)
-                {
-                    await SleepTabAsync(tab);
-                }
-            }
-        }
-    }
-
     private async Task SleepTabAsync(BrowserTab tab)
     {
         var view = tab.WebView;
@@ -402,18 +381,6 @@ public partial class MainWindow
         if (_closing || tab.WebView != view || tab == _activeTab || tab == _splitTab ||
             view.Visibility == Visibility.Visible) return;
 
-        try
-        {
-            var core = view.CoreWebView2;
-            if (!await core.TrySuspendAsync() || _closing || tab.WebView != view) return;
-            if (tab == _activeTab || tab == _splitTab || view.Visibility == Visibility.Visible)
-                core.Resume();
-            else
-                tab.IsSuspended = true;
-        }
-        catch (Exception ex)
-        {
-            if (!_closing && tab.WebView == view) ReportFailure("Suspender pestaña", ex);
-        }
+        await ReduceTabAsync(tab, SleepAction.Suspend);
     }
 }

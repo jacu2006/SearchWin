@@ -209,6 +209,21 @@ public static class NativeWindowHelper
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 
+    internal static Thickness MonitorInsets(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), ref info))
+            return new Thickness(0);
+
+        // Windows puede extender el marco de redimensionado fuera del monitor.
+        var bounds = info.rcMonitor;
+        var first = window.PointFromScreen(new Point(bounds.Left, bounds.Top));
+        var last = window.PointFromScreen(new Point(bounds.Right, bounds.Bottom));
+        return new Thickness(Math.Max(0, first.X), Math.Max(0, first.Y),
+            Math.Max(0, window.ActualWidth - last.X), Math.Max(0, window.ActualHeight - last.Y));
+    }
+
     private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_NCCALCSIZE && wParam != IntPtr.Zero)
@@ -227,7 +242,8 @@ public static class NativeWindowHelper
                 if (GetMonitorInfo(monitor, ref monitorInfo))
                 {
                     var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
-                    var rcWork = monitorInfo.rcWork;
+                    bool fullScreen = HwndSource.FromHwnd(hwnd)?.RootVisual is MainWindow { IsBrowserFullScreen: true };
+                    var rcWork = fullScreen ? monitorInfo.rcMonitor : monitorInfo.rcWork;
                     var rcMonitor = monitorInfo.rcMonitor;
 
                     mmi.ptMaxPosition.X = Math.Abs(rcWork.Left - rcMonitor.Left);
@@ -244,7 +260,7 @@ public static class NativeWindowHelper
                         rcWork.Right == rcMonitor.Right &&
                         rcWork.Bottom == rcMonitor.Bottom;
 
-                    if (workEqualsMonitor && TryGetAutoHideTaskbarEdge(out uint edge))
+                    if (!fullScreen && workEqualsMonitor && TryGetAutoHideTaskbarEdge(out uint edge))
                     {
                         const int taskbarTriggerMargin = 2;
                         switch (edge)
@@ -267,6 +283,7 @@ public static class NativeWindowHelper
                     }
 
                     Marshal.StructureToPtr(mmi, lParam, true);
+                    if (fullScreen) handled = true;
                 }
             }
         }

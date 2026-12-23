@@ -105,6 +105,11 @@
 
             <!-- Controles de herramientas + ventana -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Tareas" Width="68" Height="26"
+                        ToolTip="Administrador de tareas (Mayús+Esc)"
+                        Style="{StaticResource FlatIconButton}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="ShowTasks_Click"/>
                 <Button x:Name="BtnAiPanelToggle"
                         Content="IA"
                         Padding="9,3"
@@ -955,5 +960,7 @@
                 </Border>
             </Border>
         </Grid>
+        <Grid x:Name="FullScreenHost" Grid.RowSpan="2" Panel.ZIndex="999" Background="Black"
+              Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
     </Grid>
 </Window>

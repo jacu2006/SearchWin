@@ -24,6 +24,7 @@ public partial class MainWindow
             ReturnTabToPrimaryHost(_splitTab);
         }
 
+        targetTab.LastActiveUtc = DateTime.UtcNow;
         _splitTab = targetTab;
         SplitTitleText.Text = targetTab.Title;
 
@@ -47,12 +48,7 @@ public partial class MainWindow
             // Oculta brevemente el HWND durante la animación de apertura para evitar parpadeos Airspace
             targetTab.WebView.Visibility = Visibility.Collapsed;
 
-            if (targetTab.IsSuspended && targetTab.WebView.CoreWebView2 != null)
-            {
-                if (targetTab.WebView.CoreWebView2.IsSuspended)
-                    targetTab.WebView.CoreWebView2.Resume();
-                targetTab.IsSuspended = false;
-            }
+            ResumeTab(targetTab);
         }
 
         if (AnimationsDisabled)
@@ -120,6 +116,7 @@ public partial class MainWindow
 
     private void ReturnTabToPrimaryHost(BrowserTab tab)
     {
+        tab.LastActiveUtc = DateTime.UtcNow;
         if (tab.WebView == null) return;
 
         SplitWebViewHostGrid.Children.Remove(tab.WebView);
@@ -131,6 +128,7 @@ public partial class MainWindow
 
     private void CloseSplitView(bool animate = true)
     {
+        if (_fullView != null && _fullView == _splitTab?.WebView) LeaveFullScreen();
         var tabToReturn = _splitTab;
         _splitTab = null;
 

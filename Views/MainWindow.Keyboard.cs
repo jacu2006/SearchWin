@@ -55,6 +55,23 @@ public partial class MainWindow
         bool shift = (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
         bool alt = (modifiers & ModifierKeys.Alt) == ModifierKeys.Alt;
 
+        if (modifiers == ModifierKeys.Shift && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            ShowTasks();
+            return;
+        }
+
+        if (_fullView != null)
+        {
+            if (e.Key is Key.Escape or Key.F11)
+            {
+                e.Handled = true;
+                LeaveFullScreen();
+            }
+            return;
+        }
+
         if (!ctrl)
         {
             if (!alt && e.Key == Key.F5 && _activeTab is { IsNewTabPage: false, WebView: not null })

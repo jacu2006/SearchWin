@@ -37,5 +37,8 @@ internal sealed class WebViewEnvironmentProvider
         return envTask;
     }
 
+    internal IEnumerable<CoreWebView2Environment> Ready =>
+        _environments.Values.Where(t => t.IsCompletedSuccessfully).Select(t => t.Result);
+
     internal void Forget(BrowserSpace space) => _environments.Remove($"space_{space.Id}");
 }
